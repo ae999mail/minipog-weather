@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Справочник источников погодных данных для AI-агентов и автоматического сбора: API, MCP-серверы, лимиты и правовые ограничения.">
+<title>Погодные данные для агентов</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ── Design tokens ─────────────────────────────────────────────
+   Direction: meteorological instrument panel — cool blue-grey,
+   hairline grid, monospaced data, one teal accent.
+   Layout: full-bleed bands with a 1180px content column.        */
+:root {
+  --bg: #eef3f6;
+  --surface: #ffffff;
+  --surface-2: #f5f9fb;
+  --ink: #10212c;
+  --muted: #566a77;
+  --line: #d3e0e7;
+  --accent: #0b6e8a;
+  --accent-soft: #d8edf3;
+  --ok: #1d7a52;
+  --ok-soft: #ddf2e7;
+  --warn: #8f5405;
+  --warn-soft: #fbedd4;
+  --bad: #a3342c;
+  --bad-soft: #f8e2df;
+  --shadow: 0 1px 2px rgba(16, 33, 44, .05), 0 10px 28px rgba(16, 33, 44, .05);
+  --radius: 14px;
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1319;
+    --surface: #111c24;
+    --surface-2: #16232c;
+    --ink: #e8f0f4;
+    --muted: #93a7b3;
+    --line: #22323d;
+    --accent: #4cc2d9;
+    --accent-soft: #10313a;
+    --ok: #5fcf9a;
+    --ok-soft: #113126;
+    --warn: #f0b45e;
+    --warn-soft: #33260f;
+    --bad: #f08a80;
+    --bad-soft: #351a18;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px rgba(0, 0, 0, .25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1319;
+  --surface: #111c24;
+  --surface-2: #16232c;
+  --ink: #e8f0f4;
+  --muted: #93a7b3;
+  --line: #22323d;
+  --accent: #4cc2d9;
+  --accent-soft: #10313a;
+  --ok: #5fcf9a;
+  --ok-soft: #113126;
+  --warn: #f0b45e;
+  --warn-soft: #33260f;
+  --bad: #f08a80;
+  --bad-soft: #351a18;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px rgba(0, 0, 0, .25);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+code {
+  font-family: var(--font-mono);
+  font-size: .86em;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  padding: 1px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ── Hero ─────────────────────────────────────────────────── */
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(1100px 420px at 18% -20%, var(--accent-soft), transparent 62%),
+    var(--bg);
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  opacity: .4;
+  -webkit-mask-image: radial-gradient(ellipse at 25% 0%, #000, transparent 72%);
+  mask-image: radial-gradient(ellipse at 25% 0%, #000, transparent 72%);
+  pointer-events: none;
+}
+.hero .wrap {
+  position: relative;
+  padding-block: clamp(48px, 9vw, 104px) clamp(36px, 6vw, 64px);
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: clamp(32px, 6vw, 56px);
+}
+.brand {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.brand b { color: var(--accent); font-weight: 500; }
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.theme-toggle:hover { border-color: var(--accent); }
+.theme-icon {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+.eyebrow {
+  margin: 0 0 18px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+h1 {
+  margin: 0 0 20px;
+  max-width: 20ch;
+  font-size: clamp(2.3rem, 6vw, 4.3rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.lede {
+  margin: 0 0 30px;
+  max-width: 62ch;
+  font-size: clamp(1.04rem, 1.8vw, 1.25rem);
+  color: var(--muted);
+}
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.hero-meta span { display: inline-flex; align-items: center; gap: 8px; }
+.hero-meta span::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+/* ── Sections ─────────────────────────────────────────────── */
+section { padding-block: clamp(44px, 7vw, 72px); }
+.band { background: var(--surface-2); border-block: 1px solid var(--line); }
+h2 {
+  margin: 0 0 10px;
+  font-size: clamp(1.45rem, 2.8vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
+.section-intro {
+  margin: 0 0 28px;
+  max-width: 70ch;
+  color: var(--muted);
+  font-size: .98rem;
+}
+
+/* ── Picks ────────────────────────────────────────────────── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.card h3 { margin: 4px 0 0; font-size: 1.18rem; letter-spacing: -.01em; }
+.card p { margin: 0; color: var(--muted); font-size: .93rem; }
+.card .card-link {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: .9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.card .card-link:hover { text-decoration: underline; }
+
+/* ── Tags ─────────────────────────────────────────────────── */
+.tag {
+  display: inline-block;
+  width: fit-content;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+.tag--ok { background: var(--ok-soft); color: var(--ok); }
+.tag--warn { background: var(--warn-soft); color: var(--warn); }
+.tag--bad { background: var(--bad-soft); color: var(--bad); }
+.tag--accent { background: var(--accent-soft); color: var(--accent); }
+.tag--muted { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
+
+/* ── Callout ──────────────────────────────────────────────── */
+.callout {
+  padding: 22px 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+  box-shadow: var(--shadow);
+}
+.callout h3 { margin: 0 0 8px; font-size: 1.06rem; }
+.callout p { margin: 0; color: var(--muted); font-size: .94rem; }
+.callout p + p { margin-top: 10px; }
+
+/* ── Toolbar ──────────────────────────────────────────────── */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.chip.is-active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.search {
+  width: 100%;
+  max-width: 300px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: .9rem;
+}
+.search::placeholder { color: var(--muted); }
+.result-count {
+  margin: 0 0 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* ── Tables ───────────────────────────────────────────────── */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+table {
+  width: 100%;
+  min-width: 840px;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+th {
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: left;
+  white-space: nowrap;
+}
+td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr[data-row]:hover td { background: var(--surface-2); }
+td:first-child { font-weight: 700; white-space: nowrap; }
+td.soft { color: var(--muted); }
+td.mono, .mono { font-family: var(--font-mono); font-size: .82rem; }
+.empty-cell {
+  padding: 28px 14px;
+  text-align: center;
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* ── MCP list ─────────────────────────────────────────────── */
+.mcp-list { display: grid; gap: 0; }
+.mcp-item {
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 6px 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mcp-item:last-child { border-bottom: 0; }
+.mcp-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-weight: 700; }
+.mcp-desc { color: var(--muted); font-size: .93rem; }
+.mcp-desc code { white-space: normal; }
+
+/* ── Rules ────────────────────────────────────────────────── */
+.rules {
+  counter-reset: rule;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.rules li {
+  counter-increment: rule;
+  position: relative;
+  padding: 18px 20px 18px 62px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rules li::before {
+  content: counter(rule, decimal-leading-zero);
+  position: absolute;
+  left: 20px;
+  top: 19px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent);
+}
+.rules strong { display: block; margin-bottom: 3px; font-size: .98rem; }
+.rules span { color: var(--muted); font-size: .92rem; }
+
+/* ── Unconfirmed ──────────────────────────────────────────── */
+.plain-list { margin: 0; padding-left: 20px; color: var(--muted); font-size: .94rem; }
+.plain-list li { margin-bottom: 8px; }
+.plain-list li:last-child { margin-bottom: 0; }
+
+/* ── Footer ───────────────────────────────────────────────── */
+footer {
+  padding-block: 48px 64px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--line);
+}
+footer h2 { font-size: 1.2rem; margin-bottom: 18px; }
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0 36px;
+}
+.sources a {
+  display: block;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: .89rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.sources a:hover { color: var(--accent); }
+.sources a span { color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; margin-right: 8px; }
+.footer-note { margin-top: 30px; color: var(--muted); font-size: .8rem; max-width: 70ch; }
+
+@media (max-width: 720px) {
+  section { padding-block: 40px; }
+  .hero .wrap { padding-block: 40px 32px; }
+  h1 { max-width: none; }
+  .toolbar { align-items: stretch; }
+  .search { max-width: none; }
+  .mcp-item { grid-template-columns: 1fr; }
+  .rules li { padding-left: 52px; }
+  .rules li::before { left: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand"><b>METEO</b> / справочник источников</div>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Переключить тему">
+        <span class="theme-icon" aria-hidden="true"></span>
+        <span>Тема</span>
+      </button>
+    </div>
+    <p class="eyebrow">Проверено 28 ноября 2026</p>
+    <h1>Погодные данные для агентов</h1>
+    <p class="lede">Сайты и API, с которых можно автоматически собирать погоду: лимиты, форматы, MCP-серверы и правила, которые нельзя нарушать.</p>
+    <div class="hero-meta">
+      <span>2 субагента</span>
+      <span>138 вызовов инструментов</span>
+      <span>преимущественно mcp fetch</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section>
+  <div class="wrap">
+    <h2>Три рабочих варианта</h2>
+    <p class="section-intro">Если не хочется читать всё подряд — начните с одного из этих трёх.</p>
+    <div class="grid">
+      <article class="card">
+        <span class="tag tag--accent">MCP из коробки</span>
+        <h3>WeatherAPI.com</h3>
+        <p>Официальный MCP-сервер, llms.txt и OpenAPI. 100 тыс. запросов в месяц бесплатно, коммерческое использование разрешено.</p>
+        <a class="card-link" href="https://www.weatherapi.com/pricing.aspx">Тарифы и лимиты →</a>
+      </article>
+      <article class="card">
+        <span class="tag tag--ok">Без ключа</span>
+        <h3>Open-Meteo</h3>
+        <p>Глобальные модели, JSON без регистрации. 10 тыс. запросов в день, но бесплатный тариф — только для некоммерческих задач.</p>
+        <a class="card-link" href="https://open-meteo.com/en/pricing">Тарифы и лимиты →</a>
+      </article>
+      <article class="card">
+        <span class="tag tag--warn">Россия</span>
+        <h3>Яндекс Погода</h3>
+        <p>Единственный публичный российский API с открытой документацией. v3, GraphQL, а доки отдаются как llms.txt и .md.</p>
+        <a class="card-link" href="https://yandex.ru/dev/weather/doc/ru/concepts/api">Документация →</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="callout">
+      <h3>robots.txt ограничивает инструмент, а не данные</h3>
+      <p><code>mcp fetch</code> отказывается открывать страницу, если в <code>robots.txt</code> хоста стоит запрет. У <code>api.open-meteo.com</code> и <code>api.weather.gov</code> он закрыт полностью, хотя сами данные открыты: NWS прямо пишет «free to use for any purpose».</p>
+      <p>Собственный HTTP-клиент эти API вызывает, MCP-инструмент — нет. Юридически использование регулируют условия сервиса, а не robots.txt.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Международные источники</h2>
+    <p class="section-intro">Сравнение по способу доступа, бесплатному лимиту, формату и агентской интеграции. Фильтры работают по таблице.</p>
+
+    <div class="toolbar">
+      <div class="chips" role="group" aria-label="Фильтр источников">
+        <button class="chip is-active" type="button" data-filter="all" aria-pressed="true">Все</button>
+        <button class="chip" type="button" data-filter="nokey" aria-pressed="false">Без ключа</button>
+        <button class="chip" type="button" data-filter="key" aria-pressed="false">С ключом</button>
+        <button class="chip" type="button" data-filter="mcp" aria-pressed="false">С MCP</button>
+      </div>
+      <input class="search" id="source-search" type="search" placeholder="Найти источник…" aria-label="Поиск по источникам">
+    </div>
+    <p class="result-count" id="result-count" aria-live="polite"></p>
+
+    <div class="table-wrap">
+      <table id="intl-table">
+        <thead>
+          <tr>
+            <th scope="col">Источник</th>
+            <th scope="col">Ключ</th>
+            <th scope="col">Бесплатный лимит</th>
+            <th scope="col">Формат</th>
+            <th scope="col">Для агентов</th>
+            <th scope="col">Коммерция</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-row data-key="no" data-mcp="third" data-commercial="paid">
+            <td>Open-Meteo</td>
+            <td><span class="tag tag--ok">без ключа</span></td>
+            <td>10 тыс./день, 300 тыс./мес</td>
+            <td class="mono">JSON</td>
+            <td>Сторонние MCP; robots API-хоста закрыт</td>
+            <td><span class="tag tag--warn">только платно</span></td>
+          </tr>
+          <tr data-row data-key="yes" data-mcp="yes" data-commercial="free">
+            <td>WeatherAPI.com</td>
+            <td><span class="tag tag--warn">ключ</span></td>
+            <td>100 тыс./мес, 10 запр./с</td>
+            <td class="mono">JSON / XML</td>
+            <td><span class="tag tag--accent">MCP</span> llms.txt, OpenAPI</td>
+            <td><span class="tag tag--ok">разрешена</span></td>
+          </tr>
+          <tr data-row data-key="no" data-mcp="no" data-commercial="free">
+            <td>Visual Crossing</td>
+            <td><span class="tag tag--ok">без ключа</span></td>
+            <td>30 тыс. записей/мес (1 000/день)</td>
+            <td class="mono">JSON / CSV</td>
+            <td>Заявлена работа с ChatGPT, Claude, Copilot</td>
+            <td><span class="tag tag--ok">разрешена*</span></td>
+          </tr>
+          <tr data-row data-key="no" data-mcp="no" data-commercial="free">
+            <td>MET Norway</td>
+            <td><span class="tag tag--ok">без ключа</span></td>
+            <td>до 20 запр./с; нужен User-Agent</td>
+            <td class="mono">JSON</td>
+            <td>Нет MCP; обязательное кэширование</td>
+            <td><span class="tag tag--ok">CC BY 4.0</span></td>
+          </tr>
+          <tr data-row data-key="no" data-mcp="no" data-commercial="free">
+            <td>NWS (США)</td>
+            <td><span class="tag tag--ok">без ключа</span></td>
+            <td>лимит не публикуется</td>
+            <td class="mono">GeoJSON / CAP</td>
+            <td>robots закрыт; User-Agent обязателен</td>
+            <td><span class="tag tag--ok">открытые данные</span></td>
+          </tr>
+          <tr data-row data-key="yes" data-mcp="no" data-commercial="paid">
+            <td>OpenWeatherMap</td>
+            <td><span class="tag tag--warn">ключ</span></td>
+            <td>1 млн/мес; One Call 1 000/день</td>
+            <td class="mono">JSON</td>
+            <td>AI-эндпоинты в One Call 3.0</td>
+            <td><span class="tag tag--ok">ODbL</span></td>
+          </tr>
+          <tr data-row data-key="yes" data-mcp="yes" data-commercial="paid">
+            <td>AccuWeather</td>
+            <td><span class="tag tag--warn">ключ</span></td>
+            <td>триал 500 вызовов/день</td>
+            <td class="mono">JSON</td>
+            <td><span class="tag tag--accent">MCP</span> 27 инструментов</td>
+            <td><span class="tag tag--muted">по подписке</span></td>
+          </tr>
+          <tr data-row data-key="yes" data-mcp="yes" data-commercial="paid">
+            <td>Pirate Weather</td>
+            <td><span class="tag tag--warn">ключ</span></td>
+            <td>10 тыс./мес</td>
+            <td class="mono">JSON</td>
+            <td><span class="tag tag--accent">MCP</span> hosted-эндпоинт</td>
+            <td><span class="tag tag--muted">по подписке</span></td>
+          </tr>
+          <tr data-row data-key="yes" data-mcp="no" data-commercial="paid">
+            <td>QWeather</td>
+            <td><span class="tag tag--warn">ключ / JWT</span></td>
+            <td>первые 50 тыс./мес — 0 CNY</td>
+            <td class="mono">JSON</td>
+            <td>Нет MCP</td>
+            <td><span class="tag tag--muted">от 0,0007 CNY</span></td>
+          </tr>
+          <tr data-row data-key="no" data-mcp="no" data-commercial="free">
+            <td>Bright Sky (DWD)</td>
+            <td><span class="tag tag--ok">без ключа</span></td>
+            <td>без ключа</td>
+            <td class="mono">JSON</td>
+            <td>Нет MCP; условия DWD</td>
+            <td><span class="tag tag--ok">свободно</span></td>
+          </tr>
+          <tr data-row data-key="yes" data-mcp="no" data-commercial="paid">
+            <td>Weatherstack</td>
+            <td><span class="tag tag--warn">ключ</span></td>
+            <td>100 запросов/мес</td>
+            <td class="mono">JSON</td>
+            <td>Нет MCP; free — только некоммерч.</td>
+            <td><span class="tag tag--muted">от $9,99 / 50 тыс.</span></td>
+          </tr>
+          <tr data-row data-key="no" data-mcp="no" data-commercial="free">
+            <td>wttr.in</td>
+            <td><span class="tag tag--ok">без ключа</span></td>
+            <td>без лимитов в документации</td>
+            <td class="mono">текст / JSON / PNG</td>
+            <td><code>mcp fetch</code> блокируется</td>
+            <td><span class="tag tag--ok">свободно</span></td>
+          </tr>
+          <tr data-row data-key="na" data-mcp="no" data-commercial="paid">
+            <td>Met Office DataPoint</td>
+            <td><span class="tag tag--muted">—</span></td>
+            <td>закрыт 01.12.2025</td>
+            <td class="mono">—</td>
+            <td>Преемник — Met Office DataHub</td>
+            <td><span class="tag tag--muted">по подписке</span></td>
+          </tr>
+          <tr data-row data-key="yes" data-mcp="no" data-commercial="paid">
+            <td>Tomorrow.io</td>
+            <td><span class="tag tag--warn">ключ</span></td>
+            <td>не подтверждено</td>
+            <td class="mono">JSON</td>
+            <td>Нет MCP</td>
+            <td><span class="tag tag--muted">по подписке</span></td>
+          </tr>
+          <tr data-row data-key="yes" data-mcp="no" data-commercial="paid">
+            <td>Meteomatics</td>
+            <td><span class="tag tag--warn">логин</span></td>
+            <td>не подтверждено</td>
+            <td class="mono">JSON / CSV / NetCDF</td>
+            <td>Нет MCP; 1 800+ параметров</td>
+            <td><span class="tag tag--muted">по запросу</span></td>
+          </tr>
+          <tr data-row data-key="yes" data-mcp="no" data-commercial="paid">
+            <td>Weatherbit</td>
+            <td><span class="tag tag--warn">ключ</span></td>
+            <td>не подтверждено (21-дневный триал)</td>
+            <td class="mono">JSON</td>
+            <td>Нет MCP</td>
+            <td><span class="tag tag--muted">по подписке</span></td>
+          </tr>
+          <tr data-row data-key="yes" data-mcp="no" data-commercial="paid">
+            <td>Xweather</td>
+            <td><span class="tag tag--warn">ключ</span></td>
+            <td>15 тыс./мес, но вне США и Канады</td>
+            <td class="mono">JSON</td>
+            <td>Нет MCP</td>
+            <td><span class="tag tag--muted">€300 / 1 млн</span></td>
+          </tr>
+          <tr id="empty-row" hidden>
+            <td colspan="6" class="empty-cell">Ничего не найдено — измените запрос или фильтр.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="result-count">* Visual Crossing разрешает коммерческое использование с обязательной атрибуцией.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Российские источники</h2>
+    <p class="section-intro">Публичных API здесь меньше, а ограничения жёстче. Единственный вариант с открытой документацией — Яндекс Погода.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Источник</th>
+            <th scope="col">Доступ</th>
+            <th scope="col">Бесплатно</th>
+            <th scope="col">Для агента</th>
+            <th scope="col">Ограничение</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Яндекс Погода</td>
+            <td class="mono">GraphQL v3</td>
+            <td>7 дней, 10 тыс./мес, 10 запр./с</td>
+            <td><span class="tag tag--accent">llms.txt + .md</span></td>
+            <td>Дальше — от 54 000 ₽/мес</td>
+          </tr>
+          <tr>
+            <td>Gismeteo</td>
+            <td>Публичного API нет</td>
+            <td>—</td>
+            <td><span class="tag tag--bad">непригоден</span></td>
+            <td>П. 2.2.2 правил запрещает автоматизированный сбор</td>
+          </tr>
+          <tr>
+            <td>Росгидромет</td>
+            <td>Не подтверждено</td>
+            <td>—</td>
+            <td><span class="tag tag--muted">не проверено</span></td>
+            <td>Сайт 28.11.2026 отдавал 502</td>
+          </tr>
+          <tr>
+            <td>ВНИИГМИ-МЦД</td>
+            <td>API и FTP нет</td>
+            <td>—</td>
+            <td><span class="tag tag--muted">по заявке</span></td>
+            <td>Архив с 1936 г., данные платно</td>
+          </tr>
+          <tr>
+            <td>data.gov.ru</td>
+            <td>Только SPA-оболочка</td>
+            <td>—</td>
+            <td><span class="tag tag--bad">непригоден</span></td>
+            <td>Нет машиночитаемого доступа</td>
+          </tr>
+          <tr>
+            <td>rp5.ru</td>
+            <td class="mono">XML-экспорт</td>
+            <td>—</td>
+            <td><span class="tag tag--muted">ограниченно</span></td>
+            <td>~$1–10 за населённый пункт в месяц</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Что уже умеет MCP</h2>
+    <p class="section-intro">Готовые серверы, которые отдают погоду агенту как инструменты, без написания HTTP-клиента.</p>
+    <div class="mcp-list">
+      <div class="mcp-item">
+        <div class="mcp-name">WeatherAPI.com <span class="tag tag--accent">официальный</span></div>
+        <div class="mcp-desc">npm <code>weatherapi-mcp</code>, ключ в переменной <code>WEATHERAPI_KEY</code>. Плюс llms.txt и <code>/openapi.json</code>.</div>
+      </div>
+      <div class="mcp-item">
+        <div class="mcp-name">AccuWeather <span class="tag tag--accent">официальный</span></div>
+        <div class="mcp-desc">27 инструментов поверх 106 эндпоинтов. Каждый вызов инструмента = 1 вызов Core Weather; триал — 500 вызовов в день.</div>
+      </div>
+      <div class="mcp-item">
+        <div class="mcp-name">Pirate Weather <span class="tag tag--accent">hosted</span></div>
+        <div class="mcp-desc">Готовый эндпоинт <code>https://mcp.pirateweather.net/mcp?apikey=…</code>. 10 тыс. вызовов в месяц бесплатно.</div>
+      </div>
+      <div class="mcp-item">
+        <div class="mcp-name">Open-Meteo <span class="tag tag--muted">сторонние</span></div>
+        <div class="mcp-desc"><code>cyanheads/open-meteo-mcp-server</code> — 12 инструментов, Apache-2.0. <code>isdaniel/mcp_weather_server</code> — самый популярный, ставится через pip.</div>
+      </div>
+      <div class="mcp-item">
+        <div class="mcp-name">Яндекс Погода <span class="tag tag--muted">без MCP</span></div>
+        <div class="mcp-desc">Вместо сервера отдаёт <code>llms.txt</code> и <code>.md</code>-версию каждой страницы — агент читает документацию без парсинга HTML.</div>
+      </div>
+      <div class="mcp-item">
+        <div class="mcp-name">Visual Crossing <span class="tag tag--muted">интеграция</span></div>
+        <div class="mcp-desc">В документации прямо заявлена работа с ChatGPT, Claude и Copilot; ключ для базовых запросов не нужен.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Правила автоматического сбора</h2>
+    <p class="section-intro">Техническая доступность не равна разрешению. Вот что реально ограничивает сбор.</p>
+    <ol class="rules">
+      <li>
+        <strong>robots.txt — не закон</strong>
+        <span>Это техническое указание. Обязательность вытекает из договора, а не из Гражданского кодекса. Частая отсылка к ст. 15.1 ФЗ-149 неверна: она про реестр запрещённых сайтов.</span>
+      </li>
+      <li>
+        <strong>Условия сервиса важнее robots.txt</strong>
+        <span>У Яндекса п. 3.1 позволяет запретить автоматическое обращение. У Gismeteo запрет автоматизированного сбора прописан прямо, включая обучение нейросетей.</span>
+      </li>
+      <li>
+        <strong>Базы данных — ст. 1334 ГК РФ</strong>
+        <span>Извлечение существенной части базы без разрешения запрещено. Это основной гражданско-правовой риск массового парсинга.</span>
+      </li>
+      <li>
+        <strong>Честный User-Agent</strong>
+        <span>MET Norway требует название приложения и контакт, иначе блокирует. NWS тоже требует User-Agent. Координаты у MET Norway — не точнее четырёх знаков.</span>
+      </li>
+      <li>
+        <strong>Лицензии и атрибуция</strong>
+        <span>Open-Meteo и MET Norway — CC BY 4.0, нужна ссылка на источник. OpenWeatherMap — ODbL. Visual Crossing снимает требование атрибуции только на Corporate.</span>
+      </li>
+      <li>
+        <strong>152-ФЗ обычно не применяется</strong>
+        <span>Значения погоды не относятся к человеку. Но координаты и IP в логах могут его идентифицировать — MET Norway прямо советует прокси.</span>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Под задачу</h2>
+    <p class="section-intro">Короткие маршруты для типовых сценариев.</p>
+    <div class="grid">
+      <article class="card">
+        <span class="tag tag--ok">Прототип</span>
+        <h3>Без регистрации</h3>
+        <p>Open-Meteo или Visual Crossing: ключ не нужен, JSON приходит сразу. Для проверки гипотезы хватит одного запроса.</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--accent">Агент с MCP</span>
+        <h3>Инструменты из коробки</h3>
+        <p>WeatherAPI.com или AccuWeather: сервер уже описывает инструменты, ключ кладётся в переменную окружения.</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--warn">Продакшн</span>
+        <h3>На открытых данных</h3>
+        <p>Платный Open-Meteo через <code>customer-api.open-meteo.com</code> или самохостинг под AGPLv3. Коммерческая лицензия входит в подписку.</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--warn">Россия</span>
+        <h3>Яндекс Погода</h3>
+        <p>GraphQL v3, заголовок <code>X-Yandex-Weather-Key</code>. Документацию тянуть из <code>.md</code> и <code>llms.txt</code>, а не парсить HTML.</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--muted">История</span>
+        <h3>Архивные данные</h3>
+        <p>Open-Meteo Historical с 1940 года, Visual Crossing, Meteomatics. Для научных задач — заявка в ВНИИГМИ-МЦД.</p>
+      </article>
+      <article class="card">
+        <span class="tag tag--muted">Массовый сбор</span>
+        <h3>Много запросов</h3>
+        <p>OpenWeatherMap даёт 1 млн вызовов в месяц. Кэшируйте ответы и соблюдайте <code>Expires</code>, иначе упрётесь в лимит.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Что не удалось подтвердить</h2>
+    <p class="section-intro">Эти пункты лучше перепроверить перед тем, как строить на них интеграцию.</p>
+    <ul class="plain-list">
+      <li><strong>Tomorrow.io</strong> — robots.txt недоступен, лимиты и тарифы не проверены.</li>
+      <li><strong>Weatherbit</strong> — бесплатный лимит не подтверждён, на сайте только 21-дневный триал.</li>
+      <li><strong>Meteomatics</strong> — наличие бесплатного пакета не подтверждено, публичного прайса нет.</li>
+      <li><strong>Met Office DataHub</strong> — тарифы и бесплатный уровень не проверены.</li>
+      <li><strong>Росгидромет</strong> — сайт 28.11.2026 стабильно отдавал ошибку 502.</li>
+      <li><strong>rp5.ru</strong> — страница документации не открылась, цены взяты из поисковой выдержки.</li>
+      <li>Отсутствие API у Mail.ru и Rambler — отрицательный результат поиска, а не доказательство.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <h2>Источники</h2>
+    <div class="sources">
+      <a href="https://open-meteo.com/en/pricing"><span>01</span>Open-Meteo — тарифы и лимиты</a>
+      <a href="https://open-meteo.com/en/terms"><span>02</span>Open-Meteo — условия использования</a>
+      <a href="https://www.weatherapi.com/pricing.aspx"><span>03</span>WeatherAPI.com — тарифы</a>
+      <a href="https://www.weatherapi.com/llms.txt"><span>04</span>WeatherAPI.com — llms.txt</a>
+      <a href="https://www.visualcrossing.com/weather-api"><span>05</span>Visual Crossing — Weather API</a>
+      <a href="https://api.met.no/doc/TermsOfService"><span>06</span>MET Norway — Terms of Service</a>
+      <a href="https://www.weather.gov/documentation/services-web-api"><span>07</span>NWS — API Web Service</a>
+      <a href="https://yandex.ru/dev/weather/doc/ru/concepts/api"><span>08</span>Яндекс Погода — документация</a>
+      <a href="https://yandex.ru/dev/weather/doc/ru/llms.txt"><span>09</span>Яндекс Погода — llms.txt</a>
+      <a href="https://www.gismeteo.ru/page/agreement/"><span>10</span>Gismeteo — правила пользования</a>
+      <a href="http://meteo.ru/services/data-providing/"><span>11</span>ВНИИГМИ-МЦД — предоставление данных</a>
+      <a href="https://developer.accuweather.com/documentation/weather-mcp-usage-and-billing"><span>12</span>AccuWeather — Weather MCP Server</a>
+      <a href="https://github.com/cyanheads/open-meteo-mcp-server"><span>13</span>Open-Meteo MCP — cyanheads</a>
+    </div>
+    <p class="footer-note">Данные проверены 28 ноября 2026 года двумя исследовательскими субагентами преимущественно через mcp fetch. Цены и лимиты меняются — сверяйтесь с первоисточниками перед интеграцией.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var btn = document.getElementById('theme-toggle');
+  var stored = null;
+  try { stored = localStorage.getItem('theme'); } catch (e) {}
+  if (stored === 'light' || stored === 'dark') root.setAttribute('data-theme', stored);
+
+  function effective() {
+    var explicit = root.getAttribute('data-theme');
+    if (explicit) return explicit;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function label() {
+    var next = effective() === 'dark' ? 'Светлая тема' : 'Тёмная тема';
+    btn.setAttribute('aria-label', next);
+    btn.setAttribute('title', next);
+  }
+  btn.addEventListener('click', function () {
+    var next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) {}
+    label();
+  });
+  label();
+})();
+
+(function () {
+  var table = document.getElementById('intl-table');
+  if (!table) return;
+  var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr[data-row]'));
+  var search = document.getElementById('source-search');
+  var chips = Array.prototype.slice.call(document.querySelectorAll('.chip'));
+  var count = document.getElementById('result-count');
+  var empty = document.getElementById('empty-row');
+  var filter = 'all';
+
+  function apply() {
+    var q = (search.value || '').trim().toLowerCase();
+    var shown = 0;
+    rows.forEach(function (row) {
+      var text = row.textContent.toLowerCase();
+      var matchesText = !q || text.indexOf(q) !== -1;
+      var matchesFilter = true;
+      if (filter === 'nokey') matchesFilter = row.dataset.key === 'no';
+      else if (filter === 'key') matchesFilter = row.dataset.key === 'yes';
+      else if (filter === 'mcp') matchesFilter = row.dataset.mcp === 'yes';
+      var show = matchesText && matchesFilter;
+      row.hidden = !show;
+      if (show) shown++;
+    });
+    count.textContent = 'Показано ' + shown + ' из ' + rows.length;
+    if (empty) empty.hidden = shown !== 0;
+  }
+
+  search.addEventListener('input', apply);
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      chips.forEach(function (c) {
+        c.classList.remove('is-active');
+        c.setAttribute('aria-pressed', 'false');
+      });
+      chip.classList.add('is-active');
+      chip.setAttribute('aria-pressed', 'true');
+      filter = chip.dataset.filter;
+      apply();
+    });
+  });
+  apply();
+})();
+</script>
+
+</body>
+</html>
