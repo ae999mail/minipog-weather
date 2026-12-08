@@ -3,7 +3,12 @@
 .env/
 
 # --- локальные настройки и инструменты ---
-.claude/
+# публикуется только скилл minipog-weather/SKILL.md (без серверных деталей);
+# остальное в .claude/ скрыто, серверные детали — в local.md
+.claude/*
+!.claude/skills/
+.claude/skills/verify-site/
+.claude/skills/minipog-weather/local.md
 
 # --- личное и служебное ---
 zoo/
